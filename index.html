@@ -334,7 +334,7 @@ function boom(v){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)(
 // ===== 碰撞与寻路
 const solidPx=(x,y)=>{const tx=Math.floor(x/TS),ty=Math.floor(y/TS);return tx<0||ty<0||tx>=MW||ty>=MH||solid[tx+ty*MW]===1};
 const blocked=(x,y,r)=>solidPx(x-r,y-r)||solidPx(x+r,y-r)||solidPx(x-r,y+r)||solidPx(x+r,y+r);
-function moveEnt(e,dx,dy,r){if(!blocked(e.x+dx,e.y,r))e.x+=dx;if(!blocked(e.x,e.y+dy,r))e.y+=dy}
+function moveEnt(e,dx,dy,r){if(!isFinite(dx)||!isFinite(dy))return;if(!blocked(e.x+dx,e.y,r))e.x+=dx;if(!blocked(e.x,e.y+dy,r))e.y+=dy}
 const tileOf=(x,y)=>Math.floor(x/TS)+Math.floor(y/TS)*MW;
 function los(x0,y0,x1,y1){const d=Math.hypot(x1-x0,y1-y0),n=Math.ceil(d/12);for(let i=1;i<n;i++){const k=tileOf(x0+(x1-x0)*i/n,y0+(y1-y0)*i/n);if(tiles[k]===T.WALL)return false}return true}
 const fdist=new Int16Array(MW*MH).fill(-1);let fvis=[],fTile=-1;
@@ -379,12 +379,12 @@ function attack(){const w=curW(),D=wStats(w);if(P.atkcd>0)return;
  if(D.type==='gun'){if(w.m<=0){P.atkcd=.35;snd(200,.05,'square',.03);msg('弹匣空了，按 R 装弹');return}
   w.m--;P.atkcd=D.cd;noise(P.x,P.y,D.noise);boom(D.noise<400?.08:D.pellets?.5:.3);P.swing=.08;
   const gm=1+.2*(P.perks.gun||0);
-  for(let p=0;p<(D.pellets||1);p++){const a=P.a+(rnd()-.5)*(D.spread||.05),cx=Math.cos(a),cy=Math.sin(a);let d=14;const hits=[],maxH=1+(D.pierce||0);
+  for(let p=0;p<(D.pellets||1);p++){const a=P.a+(rnd()-.5)*(D.spread||.05),cx=Math.cos(a),cy=Math.sin(a);let d=0;const hits=[],maxH=1+(D.pierce||0);for(const z of zombies){if(!z.dead&&hits.length<maxH&&Math.hypot(z.x-P.x,z.y-P.y)<22)hits.push(z)}
    while(d<D.range&&hits.length<maxH){d+=8;const x=P.x+cx*d,y=P.y+cy*d;if(solidPx(x,y)&&tiles[tileOf(x,y)]===T.WALL)break;for(const z of zombies){if(!z.dead&&!hits.includes(z)&&Math.abs(z.x-x)<13&&Math.abs(z.y-y)<13){hits.push(z);break}}}
    tracers.push({x0:P.x+cx*16,y0:P.y+cy*16,x1:P.x+cx*d,y1:P.y+cy*d,t:.07});
    hits.forEach((z,n)=>hurtZ(z,D.dmg*gm*(n?.7:1)*(rnd()<D.crit?2:1),a,10))}return}
  const quick=1-.1*(P.perks.quick||0)-(P.inv.some(i=>i.worn&&i.id==='gloves')?.05:0);P.atkcd=D.cd*quick*(P.fat>80?1.3:1);const weak=P.stam<D.st;P.stam=Math.max(0,P.stam-D.st);P.swing=.2;noise(P.x,P.y,140);snd(180,.08,'sawtooth',.02,90);
- const hits=zombies.filter(z=>!z.dead&&Math.hypot(z.x-P.x,z.y-P.y)<D.range+10&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.a))<D.arc/2).sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y)).slice(0,D.multi);
+ const hits=zombies.filter(z=>{if(z.dead)return false;const dd=Math.hypot(z.x-P.x,z.y-P.y);return dd<24||(dd<D.range+10&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.a))<D.arc/2)}).sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y)).slice(0,D.multi);
  let heavy=false;if(hits.length){P.combo=P.comboT>0?P.combo+1:1;P.comboT=1.3;if(P.combo>=3){heavy=true;P.combo=0;P.comboT=0}}
  for(const z of hits){let dm=D.dmg*(1+.15*(P.perks.str||0))*(P.buffs.power>0?1.25:1)*(weak?.5:1);if(heavy)dm*=1.8;if(rnd()<D.crit){dm*=2;msg('暴击！','#ff9a6a')}hurtZ(z,dm,P.a,heavy?D.kb*2+10:D.kb);if(heavy)z.stun=Math.max(z.stun,1.2)}
  if(heavy){msg('连击·重击！','#ffb04a');snd(70,.25,'square',.07,40);for(let i=0;i<10;i++)parts.push({x:P.x+Math.cos(P.a)*30,y:P.y+Math.sin(P.a)*30,vx:(rnd()-.5)*200,vy:(rnd()-.5)*200,t:.3,c:'#ffd27a'})}
@@ -395,7 +395,7 @@ function hurtZ(z,dm,a,kb){z.hp-=dm;z.state='chase';z.mem=5;const px=Math.cos(a)*
  if(z.hp<=0){z.dead=true;corpses.push({x:z.x,y:z.y,a:z.a,c:z.c,t:90});P.kills++;gainXP(10);{const w=curW();if(w){w.k=(w.k||0)+1;if(w.k%12===0){w.pts=(w.pts||0)+1;msg(ITEMS[w.id].n+' 击杀够多，获得 1 个武器属性点！（G 键分配）','#ffd24a')}}}
   if(rnd()<.25){const k=tileOf(z.x,z.y);if(!solid[k]){const pl=piles.get(k)||{items:[]};for(const it of genLoot('zombie'))addItem(pl.items,it.id,it.q);if(rnd()<.05){const pool=Object.keys(ITEMS).filter(k=>ITEMS[k].rar);addItem(pl.items,pool[Math.floor(rnd()*pool.length)],1)}piles.set(k,pl)}}}}
 function shove(){if(!P||P.shovecd>0||P.stam<5)return;P.shovecd=.6;P.stam-=5;P.swing=.15;let n=0;
- for(const z of zombies){if(z.dead)continue;const d=Math.hypot(z.x-P.x,z.y-P.y);if(d<46&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.a))<1.2){moveEnt(z,Math.cos(P.a)*30,Math.sin(P.a)*30,10);z.stun=1.3;z.state='chase';z.mem=5;n++}}
+ for(const z of zombies){if(z.dead)continue;const d=Math.hypot(z.x-P.x,z.y-P.y);if(d<24||(d<46&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.a))<1.2)){const pa=d>3?Math.atan2(z.y-P.y,z.x-P.x):P.a;moveEnt(z,Math.cos(pa)*30,Math.sin(pa)*30,10);z.stun=1.3;z.state='chase';z.mem=5;n++}}
  if(n)snd(140,.12,'triangle',.05,70)}
 function reload(){const w=curW();if(!w||ITEMS[w.id].type!=='gun')return msg('手上没有枪');const D=wStats(w),need=D.mag-w.m,have=count(D.ammo);
  if(!need)return msg('弹匣是满的');if(!have)return msg('没有'+ITEMS[D.ammo].n+'了','#ff9a6a');const n=Math.min(need,have);removeItem(D.ammo,n);w.m+=n;P.atkcd=1;snd(500,.08,'square',.03);msg('装弹 '+w.m+'/'+D.mag)}
@@ -567,10 +567,12 @@ function update(dt){
   else if(z.state==='inv'){tx=z.tx;ty=z.ty;sp*=.8;if(Math.hypot(tx-z.x,ty-z.y)<20){z.state='wander';z.wt=rr(2,5)}}
   else{z.wt-=dt;if(z.wt<=0){z.wt=2+rnd()*5;if(rnd()<.55){z.tx=z.x+(rnd()-.5)*240;z.ty=z.y+(rnd()-.5)*240}else{z.tx=z.x;z.ty=z.y}}tx=z.tx;ty=z.ty;sp*=.33}
   const ex=tx-z.x,ey=ty-z.y,el=Math.hypot(ex,ey);
-  if(el>2){const ox=z.x,oy=z.y;z.a=Math.atan2(ey,ex);const st=Math.min(el,sp*dt);moveEnt(z,ex/el*st,ey/el*st,10);if(z.state==='wander'&&Math.hypot(z.x-ox,z.y-oy)<st*.3)z.wt=0}
+  if(z.state==='chase'&&d<22){z.a=Math.atan2(dy,dx)}
+  else if(el>2){const ox=z.x,oy=z.y;z.a=Math.atan2(ey,ex);const st=Math.min(el,sp*dt);moveEnt(z,ex/el*st,ey/el*st,10);if(z.state==='wander'&&Math.hypot(z.x-ox,z.y-oy)<st*.3)z.wt=0}
   if(z.state==='chase'&&d<26&&z.atk<=0){z.atk=1.1;let dm=rr(6,11)*(night>.5?1.2:1)*(1-Math.min(.6,armorDef()*.035));if(P.buffs.tough>0)dm*=.75;P.hp-=dm;P.hurtT=.35;snd(90,.2,'sawtooth',.06,40);
    const worn=P.inv.filter(i=>i.worn&&ITEMS[i.id].type==='armor');if(worn.length){const ar=worn[Math.floor(rnd()*worn.length)];ar.d--;if(ar.d<=0){P.inv.splice(P.inv.indexOf(ar),1);msg(ITEMS[ar.id].n+' 被撕烂了！','#ff9a6a')}}
-   if(!P.bleed&&rnd()<.3*(1-armorScr())){P.bleed=true;msg('你被抓伤了，正在流血！用绷带止血','#ff6a5a')}moveEnt(P,dx/d*8,dy/d*8,10)}}
+   if(!P.bleed&&rnd()<.3*(1-armorScr())){P.bleed=true;msg('你被抓伤了，正在流血！用绷带止血','#ff6a5a')}if(d>1)moveEnt(P,dx/d*8,dy/d*8,10)}}
+ for(const z of act){if(z.dead)continue;const dx=z.x-P.x,dy=z.y-P.y,d=Math.hypot(dx,dy),MIN=21;if(d<MIN){let nx,ny;if(d<.5){const a=rnd()*TAU;nx=Math.cos(a);ny=Math.sin(a)}else{nx=dx/d;ny=dy/d}const p=MIN-d;const bx=z.x,by=z.y;moveEnt(z,nx*p,ny*p,10);if(Math.hypot(z.x-bx,z.y-by)<p*.5)moveEnt(P,-nx*p*.6,-ny*p*.6,10)}}
  for(let i=0;i<act.length;i++)for(let j=i+1;j<act.length;j++){const a=act[i],b=act[j];const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<20&&d>.01){const p=(20-d)/2;moveEnt(a,-dx/d*p,-dy/d*p,10);moveEnt(b,dx/d*p,dy/d*p,10)}}
  if(zombies.length>500||rnd()<.002)zombies=zombies.filter(z=>!z.dead);
  for(const p of parts){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.9;p.vy*=.9;p.t-=dt}parts=parts.filter(p=>p.t>0);
