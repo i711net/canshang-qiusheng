@@ -45,8 +45,8 @@ button.big{font-size:16px;padding:10px 22px;min-height:44px;margin:6px}
 #tb{position:absolute;right:16px;bottom:170px;display:grid;grid-template-columns:repeat(2,52px);gap:8px;pointer-events:auto}
 #tb button{width:52px;height:52px;border-radius:50%;background:rgba(30,30,30,.7);font-size:13px;padding:0}
 #tb button.on{background:#7a5a1a}
-#tt{position:absolute;left:16px;bottom:170px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
-#tt button{width:52px;height:52px;border-radius:50%;background:rgba(30,30,30,.7);padding:0}
+#tt{position:absolute;left:16px;bottom:170px;display:grid;grid-template-columns:repeat(2,46px);gap:6px;pointer-events:auto}
+#tt button{width:46px;height:46px;font-size:12px;border-radius:50%;background:rgba(30,30,30,.7);padding:0}
 body.touch #wpn{bottom:auto;top:8px;font-size:12px}
 body.touch #log{bottom:auto;top:110px;font-size:12px}
 body.touch #mini{width:96px;height:96px}
@@ -71,6 +71,7 @@ body.touch #mini{width:96px;height:96px}
 <div id="craftP" class="panel"></div>
 <div id="lvP" class="panel"></div>
 <div id="modP" class="panel"></div>
+<div id="pauseP" class="panel"></div>
 <div id="deadP" class="panel" style="text-align:center"></div>
 
 <div id="touch">
@@ -81,14 +82,14 @@ body.touch #mini{width:96px;height:96px}
   <button data-k="run">奔跑</button><button data-k="sneak">潜行</button>
   <button data-k="r">装弹</button><button data-k="q">换武器</button>
  </div>
- <div id="tt"><button data-k="inv">背包</button><button data-k="craft">制作</button><button data-k="mod">改装</button><button data-k="z">睡觉</button><button data-k="m">地图</button></div>
+ <div id="tt"><button data-k="inv">背包</button><button data-k="craft">制作</button><button data-k="mod">改装</button><button data-k="z">睡觉</button><button data-k="m">地图</button><button data-k="pause">暂停</button></div>
 </div>
 
 <div id="title">
  <h1>残城求生</h1>
  <p>小镇沦陷了。搜刮房屋、商店、诊所和警察局，找吃的、找水、找武器。<br>白天尽量多搜，夜里僵尸更难缠。第 8 天起停水。你能活几天？</p>
  <div><button class="big" id="btnNew">新的开始</button><button class="big" id="btnCont" style="display:none">继续游戏</button></div>
- <div class="keys">WASD 移动 · 鼠标瞄准 · 左键攻击 · 右键/空格 推开 · Shift 奔跑 · X 潜行<br>E 搜索/互动 · Tab/I 背包 · C 制作 · G 武器改装 · R 装弹 · Q 换武器 · Z 睡觉 · M 地图 · Esc 关闭</div>
+ <div class="keys">WASD 移动 · 鼠标瞄准 · 左键攻击 · 右键/空格 推开 · Shift 奔跑 · X 潜行<br>E 搜索/互动 · Tab/I 背包 · C 制作 · G 改装工坊 · R 装弹 · Q 换武器 · Z 睡觉 · M 地图 · Esc 暂停/保存</div>
  <div class="dim" style="margin-top:10px">进度自动保存在本浏览器</div>
 </div>
 
@@ -148,7 +149,7 @@ const ITEMS={
  protein:{n:'蛋白棒',type:'food',food:15,buff:['power',90],w:.2},
  vitamin:{n:'维生素',type:'med',heal:5,buff:['tough',120],w:.05},
  // 材料与配件
- scrap:{n:'废铁',type:'mat',w:.3,desc:'升级武器用'},
+ scrap:{n:'废铁',type:'mat',w:.3,desc:'金属类维修/升级'},wood:{n:'木料',type:'mat',w:.4,desc:'木制武器维修/升级'},leather:{n:'皮革',type:'mat',w:.2,desc:'皮制防具维修/升级'},parts:{n:'枪械零件',type:'mat',w:.1,desc:'枪械/头盔升级'},
  whet:{n:'磨刀石',type:'mod',fit:'melee',desc:'伤害+15% 暴击+5%',m:{dmg:.15,crit:.05},w:.3},
  grip:{n:'防滑握把',type:'mod',fit:'melee',desc:'攻速+12%',m:{cd:-.12},w:.1},
  chain:{n:'铁链缠绕',type:'mod',fit:'melee',desc:'击退+12 攻击范围变宽',m:{kb:12,arc:.25},w:.5},
@@ -169,20 +170,43 @@ function wStats(it){const D=ITEMS[it?it.id:'fist'],lv=(it&&it.lv)||0,s=Object.as
  for(const mid of (it&&it.mods)||[]){const m=ITEMS[mid].m;if(m.dmg)s.dmg*=1+m.dmg;if(m.crit)s.crit+=m.crit;if(m.cd)s.cd*=1+m.cd;if(m.kb)s.kb+=m.kb;if(m.arc)s.arc+=m.arc;if(m.range)s.range*=1+m.range;if(m.mag)s.mag=Math.round(D.mag*(1+m.mag));if(m.noise)s.noise*=1+m.noise;if(m.spread)s.spread=(D.spread||.05)*(1+m.spread)}
  return s}
 const maxMods=D=>D.type==='gun'?3:2;
+const MAT={knife:'scrap',crowbar:'scrap',axe:'scrap',longaxe:'scrap',bat:'wood',nailbat:'wood',spear:'wood',bladebat:'wood',pistol:'parts',shotgun:'parts',cap:'rag',hoodie:'rag',jeans:'rag',gloves:'rag',cargo:'rag',jacket:'leather',boots:'leather',hardhat:'scrap',helmet:'scrap',riot:'scrap',vest:'scrap'};
+const SALV={knife:{scrap:1},crowbar:{scrap:3},axe:{scrap:3,wood:1},longaxe:{scrap:3,wood:2},bat:{wood:2},nailbat:{wood:2,nails:3},spear:{wood:1,scrap:1},bladebat:{wood:2,scrap:1},pistol:{parts:2,scrap:1},shotgun:{parts:3,scrap:2,wood:1},cap:{rag:1},hoodie:{rag:2},jeans:{rag:2},gloves:{rag:1,leather:1},cargo:{rag:3},jacket:{leather:2,rag:1},boots:{leather:2},hardhat:{scrap:1,parts:1},helmet:{scrap:2,rag:1},riot:{scrap:3,parts:1},vest:{scrap:2,rag:3}};
+const aDef=it=>ITEMS[it.id].def+(it.lv||0);
+const maxDur=it=>{const D=ITEMS[it.id];if(D.type==='armor')return Math.round(D.dur*(1+.2*(it.lv||0)));if(D.type==='weapon')return wStats(it).dur;return 0};
+function upCost(it){const n=(it.lv||0)+1,m=MAT[it.id]||'scrap',c={};c[m]=n*2;if(m!=='scrap')c.scrap=n;return c}
+function repCost(it){const c={};c[MAT[it.id]||'scrap']=1+Math.floor((it.lv||0)/2);return c}
+function salvYield(it){const md=maxDur(it),cond=md?clamp(it.d/md,0,1):1,out={};for(const [k,v] of Object.entries(SALV[it.id]||{scrap:1}))out[k]=Math.max(1,Math.round(v*(.5+.5*cond)));if(it.lv)out.scrap=(out.scrap||0)+it.lv;return out}
+const costTxt=c=>Object.entries(c).map(([k,v])=>`${ITEMS[k].n}×${v}<small class="dim">(有${count(k)})</small>`).join(' ');
+const canPay=c=>Object.entries(c).every(([k,v])=>count(k)>=v);
+function pay(c){for(const [k,v] of Object.entries(c))removeItem(k,v)}
+function salvage(it){if(it.eq||it.worn){msg('先卸下再分解');return false}const y=salvYield(it);for(const m of it.mods||[])addItem(P.inv,m,1);if(ITEMS[it.id].type==='gun'&&it.m)addItem(P.inv,ITEMS[it.id].ammo,it.m);
+ P.inv.splice(P.inv.indexOf(it),1);for(const [k,v] of Object.entries(y))addItem(P.inv,k,v);msg('分解 '+ITEMS[it.id].n+' → '+Object.entries(y).map(([k,v])=>ITEMS[k].n+'×'+v).join('、'),'#bbb');snd(240,.15,'square',.04,120);return true}
+function score(it){const id=it?it.id:'fist',D=ITEMS[id];
+ if(D.type==='weapon'||D.type==='gun'){const S=wStats(it);return S.dmg*(S.pellets||1)*(1+.5*((S.multi||1)-1))/S.cd*(1+S.crit)}
+ if(D.type==='armor')return aDef(it)*10+D.scr*20;if(D.type==='bag')return D.cap;return null}
+function cmpGear(it){const D=ITEMS[it.id];if(it.eq||it.worn)return 0;let ref=0;
+ if(D.type==='weapon'||D.type==='gun'){const cur=curW(),cls=t=>t==='gun'?'gun':'melee';
+  if(cur&&cls(ITEMS[cur.id].type)===cls(D.type))ref=score(cur);
+  else{const pool=P.inv.filter(o=>o!==it&&cls(ITEMS[o.id].type)===cls(D.type)&&(ITEMS[o.id].type==='weapon'||ITEMS[o.id].type==='gun'));ref=pool.length?Math.max(...pool.map(score)):(D.type==='gun'?0:score(null))}}
+ else if(D.type==='armor'){const cur=P.inv.find(o=>o.worn&&ITEMS[o.id].slot===D.slot);ref=cur?score(cur):0}
+ else if(D.type==='bag'){const cur=P.inv.find(o=>o.worn&&ITEMS[o.id].type==='bag');ref=cur?score(cur):0}
+ else return 0;
+ const s=score(it);return s>ref*1.03+.001?1:s<ref*.97?-1:0}
 const CT={fridge:['冰箱','#cfd6da'],cabinet:['橱柜','#7a5230'],drawer:['抽屉','#8f6c45'],wardrobe:['衣柜','#5a3d22'],sink:['水槽','#8fa8b6'],shelf:['货架','#a08f62'],toolbox:['工具箱','#b0402e'],locker:['储物柜','#4a5a78'],medcab:['药柜','#e6e6e6'],trunk:['后备箱',null]};
 const LOOT={
  fridge:[[0,3],[['water',4],['soda',3],['bread',2],['apple',3],['can',1]]],
  cabinet:[[0,3],[['can',4],['chips',3],['candy',2],['coffee',2],['bottle',2],['knife',1]]],
  drawer:[[0,3],[['rag',4],['tape',2],['nails',2],['pills',2],['bandage',2],['candy',1],['ammo9',.4]]],
- wardrobe:[[0,3],[['rag',4],['bag',1.2],['duffel',.4],['cap',1.5],['hoodie',1.5],['jacket',1],['jeans',1.5],['gloves',.8],['boots',.5]]],
+ wardrobe:[[0,3],[['rag',4],['bag',1.2],['duffel',.4],['cap',1.5],['hoodie',1.5],['jacket',1],['jeans',1.5],['gloves',.8],['boots',.5],['leather',.8]]],
  shelf:[[1,4],[['chips',4],['can',4],['water',3],['soda',3],['candy',3],['bread',2],['coffee',2],['bottle',1],['energy',1.5],['jerky',1.5],['protein',1.2]]],
- toolbox:[[1,3],[['nails',4],['tape',3],['stick',2],['scrap',4],['bat',1.2],['crowbar',1],['axe',.5],['whet',.8],['grip',.6],['gloves',1],['hardhat',.8]]],
+ toolbox:[[1,3],[['nails',4],['tape',3],['stick',2],['scrap',4],['bat',1.2],['crowbar',1],['axe',.5],['whet',.8],['grip',.6],['gloves',1],['hardhat',.8],['wood',2],['parts',.6]]],
  locker:[[1,3],[['ammo9',4],['pistol',1.2],['shell',2],['shotgun',.5],['bandage',2],['bat',1],['vest',.6],['riot',.5],['cargo',.7],['boots',.7],['scope',.5],['laser',.5],['extmag',.4],['silencer',.3]]],
  medcab:[[1,3],[['bandage',4],['pills',3],['medkit',1],['rag',2],['vitamin',1.5]]],
- trunk:[[0,2],[['water',2],['bottle',2],['tape',2],['rag',2],['scrap',2],['crowbar',1],['bat',.8],['bag',.6],['helmet',.5],['energy',.8]]],
+ trunk:[[0,2],[['water',2],['bottle',2],['tape',2],['rag',2],['scrap',2],['crowbar',1],['bat',.8],['bag',.6],['helmet',.5],['energy',.8],['parts',.8],['leather',.6]]],
  zombie:[[1,1],[['can',1],['chips',1],['rag',2],['bandage',1],['ammo9',.6],['water',1],['candy',1],['nails',1],['scrap',1],['jerky',.5]]]
 };
-const QTY={ammo9:[4,12],shell:[2,6],nails:[3,8],rag:[1,3],scrap:[1,3]};
+const QTY={wood:[1,2],ammo9:[4,12],shell:[2,6],nails:[3,8],rag:[1,3],scrap:[1,3]};
 const BUILD=[null,
  {n:'民居',p:.6,f:[['fridge',1],['cabinet',2],['drawer',2],['wardrobe',1],['sink',1],['toolbox',.3]]},
  {n:'便利店',p:.14,f:[['shelf',7],['fridge',2]]},
@@ -249,7 +273,7 @@ function addItem(inv,id,q=1,ex){const D=ITEMS[id];if(UNIQUE(D.type)){for(let i=0
 const count=id=>P.inv.filter(i=>i.id===id).reduce((a,i)=>a+i.q,0);
 function removeItem(id,q){for(let i=P.inv.length-1;i>=0&&q>0;i--){const it=P.inv[i];if(it.id!==id)continue;if(UNIQUE(ITEMS[id].type)&&it.eq&&P.inv.some(o=>o.id===id&&!o.eq&&o!==it))continue;const t=Math.min(q,it.q);it.q-=t;q-=t;if(it.q<=0)P.inv.splice(i,1)}}
 const weight=()=>P.inv.reduce((a,i)=>a+(ITEMS[i.id].w||0)*i.q,0);
-const armorDef=()=>P.inv.reduce((a,i)=>a+(i.worn&&ITEMS[i.id].type==='armor'?ITEMS[i.id].def:0),0);
+const armorDef=()=>P.inv.reduce((a,i)=>a+(i.worn&&ITEMS[i.id].type==='armor'?aDef(i):0),0);
 const armorScr=()=>Math.min(.8,P.inv.reduce((a,i)=>a+(i.worn&&ITEMS[i.id].type==='armor'?ITEMS[i.id].scr:0),0));
 const capacity=()=>{const b=P.inv.find(i=>i.worn&&ITEMS[i.id].type==='bag');return 12+(b?ITEMS[b.id].cap:0)+(P.perks.carry||0)*4};
 const curW=()=>P.inv.find(i=>i.eq)||null;
@@ -273,7 +297,7 @@ function start(){$('title').style.display='none';G.paused=false;resize();save()}
 
 function save(){if(!P||P.hp<=0)return;try{const ex=[];for(let i=0;i<explored.length;i++)ex.push(explored[i]?'1':'0');
  const d={seed:G.seed,time:G.time,lastWave:G.lastWave,P,conts:[...containers].filter(([,c])=>c.items).map(([k,c])=>[k,c.items]),piles:[...piles].map(([k,c])=>[k,c.items]),zs:zombies.filter(z=>!z.dead).map(z=>[z.x|0,z.y|0,z.hp|0,z.spd]),ex:ex.join('')};
- localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
+ localStorage.setItem(KEY,JSON.stringify(d));const t=new Date();lastSaved=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+':'+String(t.getSeconds()).padStart(2,'0')}catch(e){}}
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(!d)return false;genMap(d.seed);
  G={seed:d.seed,time:d.time,lastWave:d.lastWave,paused:false,saveT:0,fieldT:0,noiseT:0,groanT:3};P=d.P;P.atkcd=0;P.swing=0;P.hurtT=0;P.buffs=P.buffs||{};P.combo=0;P.comboT=0;
  for(const [k,it] of d.conts){const c=containers.get(k);if(c)c.items=it}for(const [k,it] of d.piles)piles.set(k,{items:it});
@@ -308,7 +332,7 @@ const keys={};let mouse={x:0,y:0,down:false},mv={x:0,y:0},aim={x:0,y:0,on:false}
 const isTouch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
 addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='tab'){e.preventDefault()}
  if(!P||$('title').style.display!=='none')return;
- if(k==='escape'){closePanels();$('mini').classList.remove('big');return}
+ if(k==='escape'){if(openPanel){if(openPanel!=='lvP')closePanels();return}if($('mini').classList.contains('big')){$('mini').classList.remove('big');return}confirmNew=false;togglePanel('pauseP');return}
  if(openPanel==='lvP')return;
  if(k==='tab'||k==='i'){togglePanel('invP');return}if(k==='c'){togglePanel('craftP');return}if(k==='g'){togglePanel('modP');return}
  if(openPanel)return;keys[k]=true;
@@ -328,7 +352,7 @@ function stick(el,cb){const knob=el.querySelector('i');let id=null,ox=0,oy=0;
  el.addEventListener('pointermove',upd);const end=e=>{if(e.pointerId!==id)return;id=null;knob.style.transform='';cb(0,0,false)};el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end)}
 stick($('sL'),(x,y)=>{mv.x=x;mv.y=y});stick($('sR'),(x,y,on)=>{aim.x=x;aim.y=y;aim.on=on&&Math.hypot(x,y)>.3});
 document.querySelectorAll('#touch button').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(!P||openPanel==='lvP')return;const k=b.dataset.k;
- if(k==='inv')return togglePanel('invP');if(k==='craft')return togglePanel('craftP');if(k==='mod')return togglePanel('modP');if(openPanel)return;
+ if(k==='inv')return togglePanel('invP');if(k==='craft')return togglePanel('craftP');if(k==='mod')return togglePanel('modP');if(k==='pause'){confirmNew=false;return togglePanel('pauseP')}if(openPanel)return;
  if(k==='e')interact();if(k==='shove')shove();if(k==='r')reload();if(k==='q')cycleW();if(k==='z')sleep();if(k==='m')$('mini').classList.toggle('big');
  if(k==='run'){touchRun=!touchRun;b.classList.toggle('on',touchRun)}if(k==='sneak'){P.sneak=!P.sneak;b.classList.toggle('on',P.sneak)}}));
 if(isTouch){$('touch').style.display='block';document.body.classList.add('touch')}
@@ -379,13 +403,13 @@ function checkWave(){const w=Math.floor((G.time-6)/24);if(w>G.lastWave){G.lastWa
 
 // ===== 面板
 function togglePanel(id,force){if(openPanel===id&&!force){closePanels();return}if(openPanel==='lvP')return;closePanels(true);openPanel=id;G.paused=true;$(id).style.display='block';if(id!=='invP')openCont=null;render[id]()}
-function closePanels(keep){for(const id of['invP','craftP','lvP','modP'])$(id).style.display='none';openPanel=null;if(!keep)openCont=null;if(G)G.paused=false;if(P&&P.pend>0&&!keep)showLevel()}
-const itemLabel=it=>{const D=ITEMS[it.id];let s=D.n;if(it.lv)s+=` <b style="color:#ffd24a">+${it.lv}</b>`;if(it.q>1)s+=' ×'+it.q;
+function closePanels(keep){for(const id of['invP','craftP','lvP','modP','pauseP'])$(id).style.display='none';openPanel=null;if(!keep)openCont=null;if(G)G.paused=false;if(P&&P.pend>0&&!keep)showLevel()}
+const itemLabel=it=>{const D=ITEMS[it.id],cg=cmpGear(it);let s=cg>0?`<span style="color:#5fe07a;font-weight:600">${D.n}</span> <small style="color:#5fe07a">▲更好</small>`:cg<0?`<span style="color:#d88">${D.n}</span> <small style="color:#a66">▼</small>`:D.n;if(it.lv)s+=` <b style="color:#ffd24a">+${it.lv}</b>`;if(it.q>1)s+=' ×'+it.q;
  if(D.type==='weapon'||D.type==='gun'){const S=wStats(it);s+=` <small>伤害${Math.round(S.dmg)}${S.pellets?'×'+S.pellets:''}</small>`;if(D.dur!==Infinity&&D.type==='weapon')s+=` <small>耐久 ${it.d}/${S.dur}</small>`;if(D.type==='gun')s+=` <small>弹匣 ${it.m}/${S.mag}</small>`;if(it.mods&&it.mods.length)s+=` <small style="color:#9ad">[${it.mods.map(m=>ITEMS[m].n).join('·')}]</small>`}
- if(D.type==='armor')s+=` <small>${SLOTS[D.slot]} 防御${D.def} 耐久${it.d}/${D.dur}</small>`;
+ if(D.type==='armor')s+=` <small>${SLOTS[D.slot]} 防御${aDef(it)} 耐久${it.d}/${maxDur(it)}</small>`;
  if(D.type==='bag')s+=` <small>+${D.cap} 容量</small>`;
  if(D.food)s+=` <small>饱食+${D.food}</small>`;if(D.water>0)s+=` <small>水分+${D.water}</small>`;if(D.heal)s+=` <small>治疗+${D.heal}</small>`;if(D.buff)s+=` <small style="color:#9d9">${BUFFS[D.buff[0]][0]}${D.buff[1]}秒</small>`;if(D.desc)s+=` <small>${D.desc}</small>`;return s};
-let invTab='all',modSel=null;
+let invTab='all',modSel=null,lastSaved='',confirmNew=false;
 function groupRows(list,fn){let h='';const cats=invTab==='all'?CATS.slice(1).map(c=>c[0]):[invTab];
  for(const c of cats){const rows=list.map((it,i)=>[it,i]).filter(([it])=>catOf(ITEMS[it.id])===c);if(!rows.length)continue;
   if(invTab==='all')h+=`<div style="color:${CATC[c]};font-size:12px;margin:8px 0 2px;border-left:3px solid ${CATC[c]};padding-left:6px">${CATS.find(x=>x[0]===c)[1]}</div>`;
@@ -404,29 +428,44 @@ const render={
    if(D.type==='food'||D.type==='drink'||D.type==='med')b+=`<button data-a="use" data-i="${i}">使用</button>`;
    if(D.type==='weapon'||D.type==='gun')b+=`<button data-a="use" data-i="${i}">${it.eq?'卸下':'装备'}</button>`;
    if(D.type==='bag'||D.type==='armor')b+=`<button data-a="use" data-i="${i}">${it.worn?'脱下':'穿戴'}</button>`;
+   if((D.type==='weapon'||D.type==='gun'||D.type==='armor')&&!it.eq&&!it.worn)b+=`<button data-a="salv" data-i="${i}">分解</button>`;
    b+=`<button data-a="drop" data-i="${i}">${openCont?'放入':'丢弃'}</button>`;
    return`<div class="row"><span class="nm ${it.eq||it.worn?'eq':''}">${itemLabel(it)}</span>${b}</div>`});
   h+='</div>';
   if(openCont){const its=openCont.ref.items;h+=`<div><h3>${openCont.name} ${its.length?`<button data-a="takeall">全部拿取</button>`:''}</h3>`;
    h+=its.length?groupRows(its,(it,i)=>`<div class="row"><span class="nm">${itemLabel(it)}</span><button data-a="take" data-i="${i}">拿取</button></div>`):'<div class="dim">什么都没有</div>';h+='</div>'}
   h+='</div>';$('invP').innerHTML=h},
- modP(){const ws=P.inv.filter(i=>ITEMS[i.id].type==='weapon'||ITEMS[i.id].type==='gun');
-  let h=`<button class="close" data-a="close">关闭 Esc</button><h2>武器改装</h2><p class="dim" style="margin-bottom:8px">用废铁升级武器（每级伤害+12%、耐久上限+20%，最高 +5）；装上配件加属性；不要的武器可以拆成废铁。近战连续命中 3 次触发重击。</p>`;
-  if(!ws.length){$('modP').innerHTML=h+'<div class="dim">背包里没有武器</div>';return}
+ modP(){const ws=P.inv.filter(i=>['weapon','gun','armor'].includes(ITEMS[i.id].type));
+  let h=`<button class="close" data-a="close">关闭 Esc</button><h2>改装工坊</h2><p class="dim" style="margin-bottom:6px">分解武器和防具得到材料 → 用材料维修、升级（武器每级伤害+12%，防具每级防御+1，耐久上限都+20%，最高 +5）。武器还能装配件。近战连续命中 3 次触发重击。</p>`;
+  h+=`<div style="font-size:12px;background:#1d2124;padding:6px;border-radius:4px;margin-bottom:8px">材料库存：${['scrap','wood','rag','leather','parts','nails','tape'].map(k=>`${ITEMS[k].n} <b>${count(k)}</b>`).join(' · ')}</div>`;
+  if(!ws.length){$('modP').innerHTML=h+'<div class="dim">背包里没有武器或防具</div>';return}
   if(!ws.includes(modSel))modSel=curW()||ws[0];
-  h+=`<div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">${ws.map(w=>`<button data-a="msel" data-i="${P.inv.indexOf(w)}" style="${w===modSel?'background:#5a4a20;border-color:#c9a84a':''}">${ITEMS[w.id].n}${w.lv?' +'+w.lv:''}</button>`).join('')}</div>`;
-  const it=modSel,D=ITEMS[it.id],S=wStats(it),lv=it.lv||0,cost=(lv+1)*2,isGun=D.type==='gun';
+  const tag=w=>{const cg=cmpGear(w);return(w.eq||w.worn?'★':'')+ITEMS[w.id].n+(w.lv?' +'+w.lv:'')+(cg>0?' ▲':'')};
+  const btn=w=>`<button data-a="msel" data-i="${P.inv.indexOf(w)}" style="${w===modSel?'background:#5a4a20;border-color:#c9a84a;':''}${cmpGear(w)>0?'color:#5fe07a':''}">${tag(w)}</button>`;
+  h+=`<div style="font-size:12px;color:#e07a5a">武器</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 6px">${ws.filter(w=>ITEMS[w.id].type!=='armor').map(btn).join('')||'<span class="dim">无</span>'}</div>`;
+  h+=`<div style="font-size:12px;color:#6aa0d8">防具</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin:3px 0 10px">${ws.filter(w=>ITEMS[w.id].type==='armor').map(btn).join('')||'<span class="dim">无</span>'}</div>`;
+  const it=modSel,D=ITEMS[it.id],lv=it.lv||0,isGun=D.type==='gun',isArm=D.type==='armor',md=maxDur(it);
   const stat=(n,v)=>`<div class="row"><span class="nm">${n}</span><b>${v}</b></div>`;
-  h+=`<div class="cols"><div><h3>${D.n} ${lv?'+'+lv:''}</h3>${stat('伤害',Math.round(S.dmg)+(S.pellets?' ×'+S.pellets:''))}${stat('射程/范围',Math.round(S.range))}${stat('攻击间隔',S.cd.toFixed(2)+' 秒')}${stat('暴击率',Math.round(S.crit*100)+'%')}
-   ${isGun?stat('弹匣',S.mag)+stat('枪声范围',Math.round(S.noise)):stat('击退',Math.round(S.kb))+stat('耐久',it.d+' / '+S.dur)}
-   <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"><button data-a="upg" ${lv>=5||count('scrap')<cost?'disabled':''}>升级 → +${lv+1}（废铁 ${cost}，有 ${count('scrap')}）</button>
-   <button data-a="dism" ${it.eq?'disabled':''}>拆解（得废铁 ${1+lv}）</button></div></div>`;
+  h+=`<div class="cols"><div><h3>${D.n} ${lv?'+'+lv:''} <small class="dim">${it.eq||it.worn?'使用中':''}</small></h3>`;
+  if(isArm)h+=stat('部位',SLOTS[D.slot])+stat('防御',aDef(it))+stat('防抓伤',Math.round(D.scr*100)+'%')+stat('耐久',it.d+' / '+md);
+  else{const S=wStats(it);h+=stat('伤害',Math.round(S.dmg)+(S.pellets?' ×'+S.pellets:''))+stat('射程/范围',Math.round(S.range))+stat('攻击间隔',S.cd.toFixed(2)+' 秒')+stat('暴击率',Math.round(S.crit*100)+'%')+(isGun?stat('弹匣',S.mag)+stat('枪声范围',Math.round(S.noise)):stat('击退',Math.round(S.kb))+stat('耐久',it.d+' / '+S.dur))}
+  const uc=upCost(it),rc=repCost(it),sy=salvYield(it),needRep=md&&it.d<md;
+  h+=`<div class="row"><span class="nm">升级 → +${lv+1}<br><small>${lv>=5?'已满级':costTxt(uc)}</small></span><button data-a="upg" ${lv>=5||!canPay(uc)?'disabled':''}>升级</button></div>`;
+  if(md)h+=`<div class="row"><span class="nm">维修 +50% 耐久<br><small>${needRep?costTxt(rc):'耐久已满'}</small></span><button data-a="rep" ${!needRep||!canPay(rc)?'disabled':''}>维修</button></div>`;
+  h+=`<div class="row"><span class="nm">分解<br><small>得到 ${Object.entries(sy).map(([k,v])=>ITEMS[k].n+'×'+v).join('、')}${(it.mods||[]).length?'，配件退回':''}</small></span><button data-a="dism" ${it.eq||it.worn?'disabled':''}>${it.eq||it.worn?'使用中':'分解'}</button></div></div>`;
+  if(isArm){$('modP').innerHTML=h+'</div>';return}
   h+=`<div><h3>配件槽 ${(it.mods||[]).length}/${maxMods(D)}</h3>`;
   (it.mods||[]).forEach((m,k)=>h+=`<div class="row"><span class="nm eq">${ITEMS[m].n} <small>${ITEMS[m].desc}</small></span><button data-a="unmod" data-k="${k}">卸下</button></div>`);
   const fit=isGun?'gun':'melee',av=P.inv.filter(x=>ITEMS[x.id].type==='mod'&&ITEMS[x.id].fit===fit);
   h+=`<div style="color:#9ad;font-size:12px;margin:8px 0 2px">可安装的配件</div>`;
   h+=av.length?av.map(x=>`<div class="row"><span class="nm">${itemLabel(x)}</span><button data-a="mod" data-k="${x.id}" ${(it.mods||[]).length>=maxMods(D)||(it.mods||[]).includes(x.id)?'disabled':''}>安装</button></div>`).join(''):`<div class="dim">没有适合${isGun?'枪械':'近战武器'}的配件（去警察局、五金店找，或在制作里做）</div>`;
   $('modP').innerHTML=h+'</div></div>'},
+ pauseP(){const keys=[['WASD / 方向键','移动'],['鼠标','瞄准方向'],['左键（按住）','攻击；近战连中 3 次触发重击'],['右键 / 空格','推开前方僵尸，使其倒地'],['Shift（按住）','奔跑，消耗体力，脚步声更大'],['X','潜行开关：更慢，但更安静、更难被发现'],['E','搜索容器 / 查看地上物品 / 水槽喝水装水'],['Tab / I','背包（分类、穿戴、分解）'],['C','制作'],['G','改装工坊（升级、维修、分解、配件）'],['R','给枪装弹'],['Q','切换武器'],['Z','睡觉（附近没有僵尸时）'],['M','大地图'],['Esc','关闭面板 / 暂停菜单']];
+  $('pauseP').innerHTML=`<h2>游戏暂停</h2><p class="dim">第 ${day()} 天 · 等级 ${P.level} · 击杀 ${P.kills}${lastSaved?' · 上次保存 '+lastSaved:''}</p>
+  <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px"><button class="big" data-a="resume">继续游戏</button><button class="big" data-a="psave">保存游戏</button><button class="big" data-a="ptitle">保存并回到标题</button><button class="big" data-a="pnew" style="border-color:#844">${confirmNew?'再点一次确认重开':'重新开始'}</button></div>
+  <h3>按键说明</h3><div style="display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 14px;font-size:13px">${keys.map(([k,v])=>`<b style="color:#e8d9a8;white-space:nowrap">${k}</b><span>${v}</span>`).join('')}</div>
+  <h3 style="margin-top:12px">手机操作</h3><p style="font-size:13px">左摇杆移动，右摇杆瞄准并自动攻击；右侧按钮：搜索、推开、奔跑、潜行、装弹、换武器；左侧按钮：背包、制作、改装、睡觉、地图、暂停。</p>
+  <h3 style="margin-top:12px">提示</h3><p style="font-size:13px;color:#aaa">绿色名字 ▲ 表示比你身上同类装备更好。白天搜刮，夜里躲进屋。第 8 天停水，提前囤水。露天睡觉容易被偷袭。</p>`},
  craftP(){let h=`<button class="close" data-a="close">关闭 Esc</button><h2>制作</h2>`;
   RECIPES.forEach((r,i)=>{const ok=Object.entries(r.need).every(([id,q])=>count(id)>=q)&&(!r.repair||(curW()&&ITEMS[curW().id].type==='weapon'));
    h+=`<div class="row"><span class="nm">${r.n}<br><small>需要：${Object.entries(r.need).map(([id,q])=>`${ITEMS[id].n}×${q}（有${count(id)}）`).join('，')}</small></span><button data-a="craft" data-i="${i}" ${ok?'':'disabled'}>制作</button></div>`});
@@ -439,8 +478,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='close')return closePanels();
  if(a==='tab'){invTab=b.dataset.k;return render.invP()}
  if(a==='msel'){modSel=P.inv[i];return render.modP()}
- if(a==='upg'){const it=modSel,cost=((it.lv||0)+1)*2;if(count('scrap')<cost)return;removeItem('scrap',cost);it.lv=(it.lv||0)+1;if(ITEMS[it.id].type==='weapon')it.d=Math.min(wStats(it).dur,it.d+Math.round(ITEMS[it.id].dur*.2));msg(ITEMS[it.id].n+' 升级到 +'+it.lv,'#ffd24a');snd(600,.2,'triangle',.05,900);return render.modP()}
- if(a==='dism'){const it=modSel;if(it.eq)return;for(const m of it.mods||[])addItem(P.inv,m,1);addItem(P.inv,'scrap',1+(it.lv||0));P.inv.splice(P.inv.indexOf(it),1);msg('拆解了 '+ITEMS[it.id].n+'，得到废铁','#bbb');modSel=null;return render.modP()}
+ if(a==='upg'){const it=modSel,c=upCost(it);if((it.lv||0)>=5||!canPay(c))return;pay(c);const md0=maxDur(it);it.lv=(it.lv||0)+1;if(md0)it.d=Math.min(maxDur(it),it.d+(maxDur(it)-md0));msg(ITEMS[it.id].n+' 升级到 +'+it.lv,'#ffd24a');snd(600,.2,'triangle',.05,900);return render.modP()}
+ if(a==='rep'){const it=modSel,c=repCost(it),md=maxDur(it);if(!md||it.d>=md||!canPay(c))return;pay(c);it.d=Math.min(md,it.d+Math.ceil(md/2));msg('修好了 '+ITEMS[it.id].n,'#8fd08f');snd(450,.15,'triangle',.04,650);return render.modP()}
+ if(a==='dism'){if(salvage(modSel))modSel=null;return render.modP()}
+ if(a==='salv'){salvage(P.inv[i]);return render.invP()}
+ if(a==='resume')return closePanels();
+ if(a==='psave'){save();return render.pauseP()}
+ if(a==='ptitle'){save();closePanels();G.paused=true;$('btnCont').style.display='';$('title').style.display='flex';return}
+ if(a==='pnew'){if(!confirmNew){confirmNew=true;return render.pauseP()}confirmNew=false;closePanels();return newGame()}
  if(a==='mod'){const it=modSel;it.mods=it.mods||[];const id=b.dataset.k;if(it.mods.length>=maxMods(ITEMS[it.id])||it.mods.includes(id))return;removeItem(id,1);it.mods.push(id);const S=wStats(it);if(S.mag&&it.m>S.mag)it.m=S.mag;msg('安装了 '+ITEMS[id].n,'#9ad');snd(500,.1,'square',.03,800);return render.modP()}
  if(a==='unmod'){const it=modSel,k=+b.dataset.k,id=it.mods[k];it.mods.splice(k,1);addItem(P.inv,id,1);const S=wStats(it);if(ITEMS[it.id].type==='gun'&&it.m>S.mag){addItem(P.inv,ITEMS[it.id].ammo,it.m-S.mag);it.m=S.mag}return render.modP()}
  if(a==='use'){const it=P.inv[i],D=ITEMS[it.id];
