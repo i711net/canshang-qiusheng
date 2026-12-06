@@ -157,7 +157,16 @@ const ITEMS={
  scope:{n:'瞄准镜',type:'mod',fit:'gun',desc:'射程+40% 暴击+10%',m:{range:.4,crit:.1},w:.3},
  extmag:{n:'扩容弹匣',type:'mod',fit:'gun',desc:'弹匣+50%',m:{mag:.5},w:.3},
  silencer:{n:'消音器',type:'mod',fit:'gun',desc:'枪声范围-65%',m:{noise:-.65},w:.4},
- laser:{n:'激光瞄准器',type:'mod',fit:'gun',desc:'散布-50% 暴击+5%',m:{spread:-.5,crit:.05},w:.1}
+ laser:{n:'激光瞄准器',type:'mod',fit:'gun',desc:'散布-50% 暴击+5%',m:{spread:-.5,crit:.05},w:.1},
+ // 稀有 / 史诗 特殊配件（很难找到）
+ wire:{n:'铁丝缠绕',type:'mod',fit:'melee',rar:1,desc:'攻击+5',m:{atk:5},w:.2},
+ guard:{n:'护手钢套',type:'mod',fit:'melee',rar:1,desc:'手持时防御+2',m:{def:2},w:.4},
+ weight:{n:'重型配重块',type:'mod',fit:'melee',rar:1,desc:'攻击+3 击退+15 攻速-5%',m:{atk:3,kb:15,cd:.05},w:.6},
+ blade:{n:'锋利钢刃片',type:'mod',fit:'melee',rar:2,desc:'攻击+8 暴击+5%',m:{atk:8,crit:.05},w:.3},
+ prosil:{n:'军用消音器',type:'mod',fit:'gun',rar:2,desc:'枪声-95%，几乎不会惊动僵尸',m:{noise:-.95},w:.4},
+ apcore:{n:'穿甲弹芯套件',type:'mod',fit:'gun',rar:2,desc:'攻击+10 子弹可穿透，一枪最多打中 3 个',m:{atk:10,pierce:2},w:.3},
+ tgrip:{n:'战术握把',type:'mod',fit:'gun',rar:1,desc:'攻速+15% 手持时防御+1',m:{cd:-.15,def:1},w:.2},
+ charm:{n:'幸运符',type:'mod',fit:'any',rar:2,desc:'暴击+10%（任何武器）',m:{crit:.1},w:.05}
 };
 const UNIQUE=t=>t==='weapon'||t==='gun'||t==='bag'||t==='armor';
 const BUFFS={speed:['加速','移动+25%，奔跑省体力'],regen:['回复','持续回血'],power:['力量','近战伤害+25%'],tough:['强身','受到伤害-25%']};
@@ -165,11 +174,18 @@ const SLOTS={head:'头部',body:'身体',hands:'手部',legs:'腿部',feet:'脚�
 const CATS=[['all','全部'],['wpn','武器攻击'],['arm','装备防护'],['food','食品饮料'],['med','医疗'],['ammo','弹药'],['mat','材料配件']];
 const catOf=D=>D.type==='weapon'||D.type==='gun'?'wpn':D.type==='armor'||D.type==='bag'?'arm':D.type==='food'||D.type==='drink'?'food':D.type==='med'?'med':D.type==='ammo'?'ammo':'mat';
 const CATC={wpn:'#e07a5a',arm:'#6aa0d8',food:'#d8a84a',med:'#7ac88a',ammo:'#c8c86a',mat:'#a8a0b8'};
-function wStats(it){const D=ITEMS[it?it.id:'fist'],lv=(it&&it.lv)||0,s=Object.assign({},D);s.crit=(D.crit||0)+.1;s.dmg=D.dmg*(1+.12*lv);
- if(D.dur!==Infinity&&D.dur)s.dur=Math.round(D.dur*(1+.2*lv));
- for(const mid of (it&&it.mods)||[]){const m=ITEMS[mid].m;if(m.dmg)s.dmg*=1+m.dmg;if(m.crit)s.crit+=m.crit;if(m.cd)s.cd*=1+m.cd;if(m.kb)s.kb+=m.kb;if(m.arc)s.arc+=m.arc;if(m.range)s.range*=1+m.range;if(m.mag)s.mag=Math.round(D.mag*(1+m.mag));if(m.noise)s.noise*=1+m.noise;if(m.spread)s.spread=(D.spread||.05)*(1+m.spread)}
+function wStats(it){const D=ITEMS[it?it.id:'fist'],lv=(it&&it.lv)||0,at=(it&&it.attr)||{},s=Object.assign({},D);s.crit=(D.crit||0)+.1+.02*(at.crit||0);s.def=0;s.pierce=0;
+ let flat=2*(at.atk||0);const ms=((it&&it.mods)||[]).map(x=>ITEMS[x].m);for(const m of ms)flat+=m.atk||0;
+ s.dmg=(D.dmg+flat)*(1+.12*lv);s.cd=D.cd*(1-.03*(at.spd||0));
+ if(D.dur!==Infinity&&D.dur)s.dur=Math.round(D.dur*(1+.2*lv))+10*(at.dur||0);
+ if(D.type==='gun')s.spread=(D.spread||.05)*Math.max(.2,1-.1*(at.dur||0));
+ for(const m of ms){if(m.dmg)s.dmg*=1+m.dmg;if(m.crit)s.crit+=m.crit;if(m.cd)s.cd*=1+m.cd;if(m.kb)s.kb+=m.kb;if(m.arc)s.arc+=m.arc;if(m.range)s.range*=1+m.range;if(m.mag)s.mag=Math.round(D.mag*(1+m.mag));if(m.noise)s.noise*=1+m.noise;if(m.spread)s.spread*=1+m.spread;if(m.def)s.def+=m.def;if(m.pierce)s.pierce+=m.pierce}
  return s}
-const maxMods=D=>D.type==='gun'?3:2;
+const RAR=[['普通','#ddd'],['稀有','#5aa8ff'],['史诗','#c77dff']];
+const ATTRS={atk:['攻击','每点 +2 基础伤害'],spd:['攻速','每点 攻击间隔 -3%'],crit:['暴击','每点 暴击率 +2%'],dur:['坚固','近战：耐久上限 +10；枪械：散布 -10%']};
+const ptsOf=it=>(it.pts||0);
+const maxMods=it=>(ITEMS[it.id].type==='gun'?3:2)+((it.lv||0)>=3?1:0);
+const fits=(mid,it)=>{const f=ITEMS[mid].fit;return f==='any'||f===(ITEMS[it.id].type==='gun'?'gun':'melee')};
 const MAT={knife:'scrap',crowbar:'scrap',axe:'scrap',longaxe:'scrap',bat:'wood',nailbat:'wood',spear:'wood',bladebat:'wood',pistol:'parts',shotgun:'parts',cap:'rag',hoodie:'rag',jeans:'rag',gloves:'rag',cargo:'rag',jacket:'leather',boots:'leather',hardhat:'scrap',helmet:'scrap',riot:'scrap',vest:'scrap'};
 const SALV={knife:{scrap:1},crowbar:{scrap:3},axe:{scrap:3,wood:1},longaxe:{scrap:3,wood:2},bat:{wood:2},nailbat:{wood:2,nails:3},spear:{wood:1,scrap:1},bladebat:{wood:2,scrap:1},pistol:{parts:2,scrap:1},shotgun:{parts:3,scrap:2,wood:1},cap:{rag:1},hoodie:{rag:2},jeans:{rag:2},gloves:{rag:1,leather:1},cargo:{rag:3},jacket:{leather:2,rag:1},boots:{leather:2},hardhat:{scrap:1,parts:1},helmet:{scrap:2,rag:1},riot:{scrap:3,parts:1},vest:{scrap:2,rag:3}};
 const aDef=it=>ITEMS[it.id].def+(it.lv||0);
@@ -206,6 +222,7 @@ const LOOT={
  trunk:[[0,2],[['water',2],['bottle',2],['tape',2],['rag',2],['scrap',2],['crowbar',1],['bat',.8],['bag',.6],['helmet',.5],['energy',.8],['parts',.8],['leather',.6]]],
  zombie:[[1,1],[['can',1],['chips',1],['rag',2],['bandage',1],['ammo9',.6],['water',1],['candy',1],['nails',1],['scrap',1],['jerky',.5]]]
 };
+const RARECH={locker:.07,toolbox:.05,trunk:.03,drawer:.015,shelf:.01,cabinet:.008,medcab:.01,wardrobe:.01,fridge:0,zombie:0};
 const QTY={wood:[1,2],ammo9:[4,12],shell:[2,6],nails:[3,8],rag:[1,3],scrap:[1,3]};
 const BUILD=[null,
  {n:'民居',p:.6,f:[['fridge',1],['cabinet',2],['drawer',2],['wardrobe',1],['sink',1],['toolbox',.3]]},
@@ -273,7 +290,7 @@ function addItem(inv,id,q=1,ex){const D=ITEMS[id];if(UNIQUE(D.type)){for(let i=0
 const count=id=>P.inv.filter(i=>i.id===id).reduce((a,i)=>a+i.q,0);
 function removeItem(id,q){for(let i=P.inv.length-1;i>=0&&q>0;i--){const it=P.inv[i];if(it.id!==id)continue;if(UNIQUE(ITEMS[id].type)&&it.eq&&P.inv.some(o=>o.id===id&&!o.eq&&o!==it))continue;const t=Math.min(q,it.q);it.q-=t;q-=t;if(it.q<=0)P.inv.splice(i,1)}}
 const weight=()=>P.inv.reduce((a,i)=>a+(ITEMS[i.id].w||0)*i.q,0);
-const armorDef=()=>P.inv.reduce((a,i)=>a+(i.worn&&ITEMS[i.id].type==='armor'?aDef(i):0),0);
+const armorDef=()=>P.inv.reduce((a,i)=>a+(i.worn&&ITEMS[i.id].type==='armor'?aDef(i):0),0)+(curW()?wStats(curW()).def:0);
 const armorScr=()=>Math.min(.8,P.inv.reduce((a,i)=>a+(i.worn&&ITEMS[i.id].type==='armor'?ITEMS[i.id].scr:0),0));
 const capacity=()=>{const b=P.inv.find(i=>i.worn&&ITEMS[i.id].type==='bag');return 12+(b?ITEMS[b.id].cap:0)+(P.perks.carry||0)*4};
 const curW=()=>P.inv.find(i=>i.eq)||null;
@@ -362,10 +379,10 @@ function attack(){const w=curW(),D=wStats(w);if(P.atkcd>0)return;
  if(D.type==='gun'){if(w.m<=0){P.atkcd=.35;snd(200,.05,'square',.03);msg('弹匣空了，按 R 装弹');return}
   w.m--;P.atkcd=D.cd;noise(P.x,P.y,D.noise);boom(D.noise<400?.08:D.pellets?.5:.3);P.swing=.08;
   const gm=1+.2*(P.perks.gun||0);
-  for(let p=0;p<(D.pellets||1);p++){const a=P.a+(rnd()-.5)*(D.spread||.05),cx=Math.cos(a),cy=Math.sin(a);let d=14,hit=null;
-   while(d<D.range&&!hit){d+=8;const x=P.x+cx*d,y=P.y+cy*d;if(solidPx(x,y)&&tiles[tileOf(x,y)]===T.WALL)break;for(const z of zombies){if(!z.dead&&Math.abs(z.x-x)<13&&Math.abs(z.y-y)<13){hit=z;break}}}
+  for(let p=0;p<(D.pellets||1);p++){const a=P.a+(rnd()-.5)*(D.spread||.05),cx=Math.cos(a),cy=Math.sin(a);let d=14;const hits=[],maxH=1+(D.pierce||0);
+   while(d<D.range&&hits.length<maxH){d+=8;const x=P.x+cx*d,y=P.y+cy*d;if(solidPx(x,y)&&tiles[tileOf(x,y)]===T.WALL)break;for(const z of zombies){if(!z.dead&&!hits.includes(z)&&Math.abs(z.x-x)<13&&Math.abs(z.y-y)<13){hits.push(z);break}}}
    tracers.push({x0:P.x+cx*16,y0:P.y+cy*16,x1:P.x+cx*d,y1:P.y+cy*d,t:.07});
-   if(hit)hurtZ(hit,D.dmg*gm*(rnd()<D.crit?2:1),a,10)}return}
+   hits.forEach((z,n)=>hurtZ(z,D.dmg*gm*(n?.7:1)*(rnd()<D.crit?2:1),a,10))}return}
  const quick=1-.1*(P.perks.quick||0)-(P.inv.some(i=>i.worn&&i.id==='gloves')?.05:0);P.atkcd=D.cd*quick*(P.fat>80?1.3:1);const weak=P.stam<D.st;P.stam=Math.max(0,P.stam-D.st);P.swing=.2;noise(P.x,P.y,140);snd(180,.08,'sawtooth',.02,90);
  const hits=zombies.filter(z=>!z.dead&&Math.hypot(z.x-P.x,z.y-P.y)<D.range+10&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.a))<D.arc/2).sort((a,b)=>Math.hypot(a.x-P.x,a.y-P.y)-Math.hypot(b.x-P.x,b.y-P.y)).slice(0,D.multi);
  let heavy=false;if(hits.length){P.combo=P.comboT>0?P.combo+1:1;P.comboT=1.3;if(P.combo>=3){heavy=true;P.combo=0;P.comboT=0}}
@@ -375,8 +392,8 @@ function attack(){const w=curW(),D=wStats(w);if(P.atkcd>0)return;
 function hurtZ(z,dm,a,kb){z.hp-=dm;z.state='chase';z.mem=5;const px=Math.cos(a)*kb,py=Math.sin(a)*kb;moveEnt(z,px,py,10);z.stun=Math.max(z.stun,.2+kb/70);
  for(let i=0;i<6;i++)parts.push({x:z.x,y:z.y,vx:Math.cos(a+(rnd()-.5))*rr(40,160),vy:Math.sin(a+(rnd()-.5))*rr(40,160),t:.4,c:'#7a1010'});
  if(rnd()<.5&&decals.length<400)decals.push({x:z.x+(rnd()-.5)*20,y:z.y+(rnd()-.5)*20,r:rr(3,8)});
- if(z.hp<=0){z.dead=true;corpses.push({x:z.x,y:z.y,a:z.a,c:z.c,t:90});P.kills++;gainXP(10);
-  if(rnd()<.25){const k=tileOf(z.x,z.y);if(!solid[k]){const pl=piles.get(k)||{items:[]};for(const it of genLoot('zombie'))addItem(pl.items,it.id,it.q);piles.set(k,pl)}}}}
+ if(z.hp<=0){z.dead=true;corpses.push({x:z.x,y:z.y,a:z.a,c:z.c,t:90});P.kills++;gainXP(10);{const w=curW();if(w){w.k=(w.k||0)+1;if(w.k%12===0){w.pts=(w.pts||0)+1;msg(ITEMS[w.id].n+' 击杀够多，获得 1 个武器属性点！（G 键分配）','#ffd24a')}}}
+  if(rnd()<.25){const k=tileOf(z.x,z.y);if(!solid[k]){const pl=piles.get(k)||{items:[]};for(const it of genLoot('zombie'))addItem(pl.items,it.id,it.q);if(rnd()<.05){const pool=Object.keys(ITEMS).filter(k=>ITEMS[k].rar);addItem(pl.items,pool[Math.floor(rnd()*pool.length)],1)}piles.set(k,pl)}}}}
 function shove(){if(!P||P.shovecd>0||P.stam<5)return;P.shovecd=.6;P.stam-=5;P.swing=.15;let n=0;
  for(const z of zombies){if(z.dead)continue;const d=Math.hypot(z.x-P.x,z.y-P.y);if(d<46&&Math.abs(angDiff(Math.atan2(z.y-P.y,z.x-P.x),P.a))<1.2){moveEnt(z,Math.cos(P.a)*30,Math.sin(P.a)*30,10);z.stun=1.3;z.state='chase';z.mem=5;n++}}
  if(n)snd(140,.12,'triangle',.05,70)}
@@ -391,7 +408,8 @@ function findInteract(){const pt=tileOf(P.x,P.y),px=pt%MW,py=pt/MW|0;let best=nu
   if(piles.has(k)&&d<36&&d<bd){bd=d;best={k,kind:'p',c:piles.get(k)}}}return best}
 function interact(){const it=findInteract();if(!it)return;
  if(it.kind==='c'&&it.c.t==='sink'){if(day()>=8)return msg('水龙头只滴出几滴锈水……停水了。','#ff9a6a');P.water=100;let f=0;for(const i of P.inv)if(i.id==='bottle'){f+=i.q}if(f){removeItem('bottle',f);addItem(P.inv,'water',f)}msg('喝饱了水'+(f?'，装满了 '+f+' 个水瓶':''),'#8fd0ff');snd(400,.2,'sine',.04,250);return}
- if(it.kind==='c'&&!it.c.items){it.c.items=genLoot(it.c.t);gainXP(2);snd(260,.1,'triangle',.03)}
+ if(it.kind==='c'&&!it.c.items){it.c.items=genLoot(it.c.t);if(rnd()<RARECH[it.c.t]){const pool=Object.keys(ITEMS).filter(k=>ITEMS[k].rar);addItem(it.c.items,pool[Math.floor(rnd()*pool.length)],1)}gainXP(2);snd(260,.1,'triangle',.03);
+  const rr0=it.c.items.find(x=>ITEMS[x.id].rar);if(rr0){msg('发现'+RAR[ITEMS[rr0.id].rar][0]+'配件：'+ITEMS[rr0.id].n+'！',RAR[ITEMS[rr0.id].rar][1]);snd(880,.3,'triangle',.05,1320)}}
  openCont={ref:it.c,k:it.k,name:it.kind==='p'?'地上':CT[it.c.t][0]};togglePanel('invP',true)}
 function sleep(){if(zombies.some(z=>!z.dead&&(z.state==='chase'||Math.hypot(z.x-P.x,z.y-P.y)<10*TS)))return msg('附近有僵尸，睡不着！','#ff9a6a');
  if(P.fat<25)return msg('还不困');const hrs=clamp(P.fat/11,3,9),diet=1-.15*(P.perks.diet||0);
@@ -404,8 +422,8 @@ function checkWave(){const w=Math.floor((G.time-6)/24);if(w>G.lastWave){G.lastWa
 // ===== 面板
 function togglePanel(id,force){if(openPanel===id&&!force){closePanels();return}if(openPanel==='lvP')return;closePanels(true);openPanel=id;G.paused=true;$(id).style.display='block';if(id!=='invP')openCont=null;render[id]()}
 function closePanels(keep){for(const id of['invP','craftP','lvP','modP','pauseP'])$(id).style.display='none';openPanel=null;if(!keep)openCont=null;if(G)G.paused=false;if(P&&P.pend>0&&!keep)showLevel()}
-const itemLabel=it=>{const D=ITEMS[it.id],cg=cmpGear(it);let s=cg>0?`<span style="color:#5fe07a;font-weight:600">${D.n}</span> <small style="color:#5fe07a">▲更好</small>`:cg<0?`<span style="color:#d88">${D.n}</span> <small style="color:#a66">▼</small>`:D.n;if(it.lv)s+=` <b style="color:#ffd24a">+${it.lv}</b>`;if(it.q>1)s+=' ×'+it.q;
- if(D.type==='weapon'||D.type==='gun'){const S=wStats(it);s+=` <small>伤害${Math.round(S.dmg)}${S.pellets?'×'+S.pellets:''}</small>`;if(D.dur!==Infinity&&D.type==='weapon')s+=` <small>耐久 ${it.d}/${S.dur}</small>`;if(D.type==='gun')s+=` <small>弹匣 ${it.m}/${S.mag}</small>`;if(it.mods&&it.mods.length)s+=` <small style="color:#9ad">[${it.mods.map(m=>ITEMS[m].n).join('·')}]</small>`}
+const itemLabel=it=>{const D=ITEMS[it.id],cg=cmpGear(it);if(D.rar)return`<span style="color:${RAR[D.rar][1]};font-weight:600">${D.n}</span>${it.q>1?' ×'+it.q:''} <small style="color:${RAR[D.rar][1]}">[${RAR[D.rar][0]}·${D.fit==='gun'?'枪械':D.fit==='melee'?'近战':'通用'}]</small> <small>${D.desc}</small>`;let s=cg>0?`<span style="color:#5fe07a;font-weight:600">${D.n}</span> <small style="color:#5fe07a">▲更好</small>`:cg<0?`<span style="color:#d88">${D.n}</span> <small style="color:#a66">▼</small>`:D.n;if(it.lv)s+=` <b style="color:#ffd24a">+${it.lv}</b>`;if(it.q>1)s+=' ×'+it.q;
+ if(D.type==='weapon'||D.type==='gun'){const S=wStats(it);s+=` <small>伤害${Math.round(S.dmg)}${S.pellets?'×'+S.pellets:''}</small>`;if(D.dur!==Infinity&&D.type==='weapon')s+=` <small>耐久 ${it.d}/${S.dur}</small>`;if(D.type==='gun')s+=` <small>弹匣 ${it.m}/${S.mag}</small>`;if(it.mods&&it.mods.length)s+=` <small style="color:#9ad">[${it.mods.map(m=>ITEMS[m].n).join('·')}]</small>`;if(it.pts)s+=` <small style="color:#ffd24a">●${it.pts}点可分配</small>`}
  if(D.type==='armor')s+=` <small>${SLOTS[D.slot]} 防御${aDef(it)} 耐久${it.d}/${maxDur(it)}</small>`;
  if(D.type==='bag')s+=` <small>+${D.cap} 容量</small>`;
  if(D.food)s+=` <small>饱食+${D.food}</small>`;if(D.water>0)s+=` <small>水分+${D.water}</small>`;if(D.heal)s+=` <small>治疗+${D.heal}</small>`;if(D.buff)s+=` <small style="color:#9d9">${BUFFS[D.buff[0]][0]}${D.buff[1]}秒</small>`;if(D.desc)s+=` <small>${D.desc}</small>`;return s};
@@ -448,24 +466,26 @@ const render={
   const stat=(n,v)=>`<div class="row"><span class="nm">${n}</span><b>${v}</b></div>`;
   h+=`<div class="cols"><div><h3>${D.n} ${lv?'+'+lv:''} <small class="dim">${it.eq||it.worn?'使用中':''}</small></h3>`;
   if(isArm)h+=stat('部位',SLOTS[D.slot])+stat('防御',aDef(it))+stat('防抓伤',Math.round(D.scr*100)+'%')+stat('耐久',it.d+' / '+md);
-  else{const S=wStats(it);h+=stat('伤害',Math.round(S.dmg)+(S.pellets?' ×'+S.pellets:''))+stat('射程/范围',Math.round(S.range))+stat('攻击间隔',S.cd.toFixed(2)+' 秒')+stat('暴击率',Math.round(S.crit*100)+'%')+(isGun?stat('弹匣',S.mag)+stat('枪声范围',Math.round(S.noise)):stat('击退',Math.round(S.kb))+stat('耐久',it.d+' / '+S.dur))}
+  else{const S=wStats(it);h+=stat('伤害',Math.round(S.dmg)+(S.pellets?' ×'+S.pellets:''))+stat('射程/范围',Math.round(S.range))+stat('攻击间隔',S.cd.toFixed(2)+' 秒')+stat('暴击率',Math.round(S.crit*100)+'%')+(isGun?stat('弹匣',S.mag)+stat('枪声范围',Math.round(S.noise)+(S.noise<100?' （几乎无声）':''))+(S.pierce?stat('穿透','最多命中 '+(1+S.pierce)+' 个'):''):stat('击退',Math.round(S.kb))+stat('耐久',it.d+' / '+S.dur))+(S.def?stat('手持防御','+'+S.def):'')}
   const uc=upCost(it),rc=repCost(it),sy=salvYield(it),needRep=md&&it.d<md;
   h+=`<div class="row"><span class="nm">升级 → +${lv+1}<br><small>${lv>=5?'已满级':costTxt(uc)}</small></span><button data-a="upg" ${lv>=5||!canPay(uc)?'disabled':''}>升级</button></div>`;
   if(md)h+=`<div class="row"><span class="nm">维修 +50% 耐久<br><small>${needRep?costTxt(rc):'耐久已满'}</small></span><button data-a="rep" ${!needRep||!canPay(rc)?'disabled':''}>维修</button></div>`;
   h+=`<div class="row"><span class="nm">分解<br><small>得到 ${Object.entries(sy).map(([k,v])=>ITEMS[k].n+'×'+v).join('、')}${(it.mods||[]).length?'，配件退回':''}</small></span><button data-a="dism" ${it.eq||it.worn?'disabled':''}>${it.eq||it.worn?'使用中':'分解'}</button></div></div>`;
   if(isArm){$('modP').innerHTML=h+'</div>';return}
-  h+=`<div><h3>配件槽 ${(it.mods||[]).length}/${maxMods(D)}</h3>`;
-  (it.mods||[]).forEach((m,k)=>h+=`<div class="row"><span class="nm eq">${ITEMS[m].n} <small>${ITEMS[m].desc}</small></span><button data-a="unmod" data-k="${k}">卸下</button></div>`);
-  const fit=isGun?'gun':'melee',av=P.inv.filter(x=>ITEMS[x.id].type==='mod'&&ITEMS[x.id].fit===fit);
+  h+=`<div><h3>属性点 <small style="color:#ffd24a">可用 ${ptsOf(it)}</small></h3><div class="dim" style="font-size:12px;margin-bottom:4px">升级 +2 点；用这把武器每击杀 12 个 +1 点（已击杀 ${it.k||0}，还差 ${12-((it.k||0)%12)}）</div>`;
+  for(const [k,[n,dsc]] of Object.entries(ATTRS)){const v=(it.attr||{})[k]||0;h+=`<div class="row"><span class="nm">${n} <b>${v}</b><br><small>${isGun&&k==='dur'?'枪械：散布 -10%/点（稳定）':dsc}</small></span><button data-a="pt" data-k="${k}" ${ptsOf(it)>0&&v<10?'':'disabled'}>+1</button></div>`}
+  h+=`<h3 style="margin-top:10px">配件槽 ${(it.mods||[]).length}/${maxMods(it)} <small class="dim">${(it.lv||0)<3?'+3 级多一个槽':''}</small></h3>`;
+  (it.mods||[]).forEach((m,k)=>h+=`<div class="row"><span class="nm" style="color:${RAR[ITEMS[m].rar||0][1]}">${ITEMS[m].n} <small>${ITEMS[m].desc}</small></span><button data-a="unmod" data-k="${k}">卸下</button></div>`);
+  const av=P.inv.filter(x=>ITEMS[x.id].type==='mod'&&fits(x.id,it)).sort((a,b)=>(ITEMS[b.id].rar||0)-(ITEMS[a.id].rar||0));
   h+=`<div style="color:#9ad;font-size:12px;margin:8px 0 2px">可安装的配件</div>`;
-  h+=av.length?av.map(x=>`<div class="row"><span class="nm">${itemLabel(x)}</span><button data-a="mod" data-k="${x.id}" ${(it.mods||[]).length>=maxMods(D)||(it.mods||[]).includes(x.id)?'disabled':''}>安装</button></div>`).join(''):`<div class="dim">没有适合${isGun?'枪械':'近战武器'}的配件（去警察局、五金店找，或在制作里做）</div>`;
+  h+=av.length?av.map(x=>`<div class="row"><span class="nm">${itemLabel(x)}</span><button data-a="mod" data-k="${x.id}" ${(it.mods||[]).length>=maxMods(it)||(it.mods||[]).includes(x.id)?'disabled':''}>安装</button></div>`).join(''):`<div class="dim">没有适合${isGun?'枪械':'近战武器'}的配件（去警察局、五金店找，或在制作里做）</div>`;
   $('modP').innerHTML=h+'</div></div>'},
  pauseP(){const keys=[['WASD / 方向键','移动'],['鼠标','瞄准方向'],['左键（按住）','攻击；近战连中 3 次触发重击'],['右键 / 空格','推开前方僵尸，使其倒地'],['Shift（按住）','奔跑，消耗体力，脚步声更大'],['X','潜行开关：更慢，但更安静、更难被发现'],['E','搜索容器 / 查看地上物品 / 水槽喝水装水'],['Tab / I','背包（分类、穿戴、分解）'],['C','制作'],['G','改装工坊（升级、维修、分解、配件）'],['R','给枪装弹'],['Q','切换武器'],['Z','睡觉（附近没有僵尸时）'],['M','大地图'],['Esc','关闭面板 / 暂停菜单']];
   $('pauseP').innerHTML=`<h2>游戏暂停</h2><p class="dim">第 ${day()} 天 · 等级 ${P.level} · 击杀 ${P.kills}${lastSaved?' · 上次保存 '+lastSaved:''}</p>
   <div style="display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px"><button class="big" data-a="resume">继续游戏</button><button class="big" data-a="psave">保存游戏</button><button class="big" data-a="ptitle">保存并回到标题</button><button class="big" data-a="pnew" style="border-color:#844">${confirmNew?'再点一次确认重开':'重新开始'}</button></div>
   <h3>按键说明</h3><div style="display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:4px 14px;font-size:13px">${keys.map(([k,v])=>`<b style="color:#e8d9a8;white-space:nowrap">${k}</b><span>${v}</span>`).join('')}</div>
   <h3 style="margin-top:12px">手机操作</h3><p style="font-size:13px">左摇杆移动，右摇杆瞄准并自动攻击；右侧按钮：搜索、推开、奔跑、潜行、装弹、换武器；左侧按钮：背包、制作、改装、睡觉、地图、暂停。</p>
-  <h3 style="margin-top:12px">提示</h3><p style="font-size:13px;color:#aaa">绿色名字 ▲ 表示比你身上同类装备更好。白天搜刮，夜里躲进屋。第 8 天停水，提前囤水。露天睡觉容易被偷袭。</p>`},
+  <h3 style="margin-top:12px">提示</h3><p style="font-size:13px;color:#aaa">绿色名字 ▲ 表示比你身上同类装备更好；蓝色是稀有配件，紫色是史诗配件，极少见，多搜警察局和五金店。武器升级和击杀能获得属性点，在 G 改装工坊分配。白天搜刮，夜里躲进屋。第 8 天停水，提前囤水。露天睡觉容易被偷袭。</p>`},
  craftP(){let h=`<button class="close" data-a="close">关闭 Esc</button><h2>制作</h2>`;
   RECIPES.forEach((r,i)=>{const ok=Object.entries(r.need).every(([id,q])=>count(id)>=q)&&(!r.repair||(curW()&&ITEMS[curW().id].type==='weapon'));
    h+=`<div class="row"><span class="nm">${r.n}<br><small>需要：${Object.entries(r.need).map(([id,q])=>`${ITEMS[id].n}×${q}（有${count(id)}）`).join('，')}</small></span><button data-a="craft" data-i="${i}" ${ok?'':'disabled'}>制作</button></div>`});
@@ -478,7 +498,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='close')return closePanels();
  if(a==='tab'){invTab=b.dataset.k;return render.invP()}
  if(a==='msel'){modSel=P.inv[i];return render.modP()}
- if(a==='upg'){const it=modSel,c=upCost(it);if((it.lv||0)>=5||!canPay(c))return;pay(c);const md0=maxDur(it);it.lv=(it.lv||0)+1;if(md0)it.d=Math.min(maxDur(it),it.d+(maxDur(it)-md0));msg(ITEMS[it.id].n+' 升级到 +'+it.lv,'#ffd24a');snd(600,.2,'triangle',.05,900);return render.modP()}
+ if(a==='upg'){const it=modSel,c=upCost(it);if((it.lv||0)>=5||!canPay(c))return;pay(c);const md0=maxDur(it);it.lv=(it.lv||0)+1;if(ITEMS[it.id].type!=='armor'){it.pts=(it.pts||0)+2;msg('获得 2 个武器属性点','#ffd24a')}if(it.lv===3&&ITEMS[it.id].type!=='armor')msg('+3：解锁额外配件槽','#9ad');if(md0)it.d=Math.min(maxDur(it),it.d+(maxDur(it)-md0));msg(ITEMS[it.id].n+' 升级到 +'+it.lv,'#ffd24a');snd(600,.2,'triangle',.05,900);return render.modP()}
+ if(a==='pt'){const it=modSel,k=b.dataset.k;if(ptsOf(it)<=0)return;it.attr=it.attr||{};if((it.attr[k]||0)>=10)return;it.attr[k]=(it.attr[k]||0)+1;it.pts--;if(k==='dur'&&ITEMS[it.id].type==='weapon')it.d+=10;snd(700,.1,'triangle',.04,900);return render.modP()}
  if(a==='rep'){const it=modSel,c=repCost(it),md=maxDur(it);if(!md||it.d>=md||!canPay(c))return;pay(c);it.d=Math.min(md,it.d+Math.ceil(md/2));msg('修好了 '+ITEMS[it.id].n,'#8fd08f');snd(450,.15,'triangle',.04,650);return render.modP()}
  if(a==='dism'){if(salvage(modSel))modSel=null;return render.modP()}
  if(a==='salv'){salvage(P.inv[i]);return render.invP()}
@@ -486,7 +507,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='psave'){save();return render.pauseP()}
  if(a==='ptitle'){save();closePanels();G.paused=true;$('btnCont').style.display='';$('title').style.display='flex';return}
  if(a==='pnew'){if(!confirmNew){confirmNew=true;return render.pauseP()}confirmNew=false;closePanels();return newGame()}
- if(a==='mod'){const it=modSel;it.mods=it.mods||[];const id=b.dataset.k;if(it.mods.length>=maxMods(ITEMS[it.id])||it.mods.includes(id))return;removeItem(id,1);it.mods.push(id);const S=wStats(it);if(S.mag&&it.m>S.mag)it.m=S.mag;msg('安装了 '+ITEMS[id].n,'#9ad');snd(500,.1,'square',.03,800);return render.modP()}
+ if(a==='mod'){const it=modSel;it.mods=it.mods||[];const id=b.dataset.k;if(it.mods.length>=maxMods(it)||it.mods.includes(id)||!fits(id,it))return;removeItem(id,1);it.mods.push(id);const S=wStats(it);if(S.mag&&it.m>S.mag)it.m=S.mag;msg('安装了 '+ITEMS[id].n,'#9ad');snd(500,.1,'square',.03,800);return render.modP()}
  if(a==='unmod'){const it=modSel,k=+b.dataset.k,id=it.mods[k];it.mods.splice(k,1);addItem(P.inv,id,1);const S=wStats(it);if(ITEMS[it.id].type==='gun'&&it.m>S.mag){addItem(P.inv,ITEMS[it.id].ammo,it.m-S.mag);it.m=S.mag}return render.modP()}
  if(a==='use'){const it=P.inv[i],D=ITEMS[it.id];
   if(D.type==='weapon'||D.type==='gun'){const was=it.eq;P.inv.forEach(o=>o.eq=false);it.eq=!was}
